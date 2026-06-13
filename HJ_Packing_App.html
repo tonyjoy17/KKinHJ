@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HJ × KK — Daily Packing Tool</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --kk-red:    #C8102E;
+    --kk-dark:   #8B0A1E;
+    --hj-orange: #E8521A;
+    --hj-dark:   #C94010;
+    --north-bg:  #FFF3E0;
+    --north-hdr: #E65100;
+    --south-bg:  #E8F5E9;
+    --south-hdr: #2E7D32;
+    --reg-bg:    #E3F2FD;
+    --reg-hdr:   #1565C0;
+    --otr-bg:    #F3E5F5;
+    --otr-hdr:   #6A1B9A;
+    --unassigned-bg:  #F5F5F5;
+    --unassigned-hdr: #424242;
+    --white:     #FFFFFF;
+    --grey-100:  #F9F9F9;
+    --grey-200:  #F0F0F0;
+    --grey-300:  #DDDDDD;
+    --grey-700:  #444444;
+    --text:      #1A1A1A;
+    --og-col:    #FFF8EC;
+    --og-hdr:    #B44F00;
+    --multi-box: #DCEEFB;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 13px;
+    background: #F2F2F2;
+    color: var(--text);
+  }
+
+  /* ── TOP BAR ── */
+  .topbar {
+    background: linear-gradient(135deg, var(--kk-red) 0%, var(--hj-orange) 100%);
+    color: white;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+  }
+  .topbar-left { display: flex; align-items: center; gap: 14px; }
+  .topbar-logo { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+  .topbar-logo span { opacity: 0.7; margin: 0 6px; }
+  .topbar-subtitle { font-size: 12px; opacity: 0.85; font-weight: 400; }
+  .date-badge {
+    background: rgba(255,255,255,0.2);
+    border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  /* ── UPLOAD ZONE ── */
+  .upload-section {
+    max-width: 680px;
+    margin: 40px auto;
+    padding: 0 20px;
+  }
+  .upload-zone {
+    border: 2.5px dashed var(--grey-300);
+    border-radius: 12px;
+    padding: 48px 32px;
+    text-align: center;
+    background: white;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--hj-orange);
+    background: #FFF8F5;
+  }
+  .upload-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .upload-icon { font-size: 48px; margin-bottom: 12px; }
+  .upload-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+  .upload-hint { font-size: 13px; color: #888; }
+  .upload-hint strong { color: var(--hj-orange); }
+
+  /* ── TABS ── */
+  .app-container { display: none; }
+  .app-container.visible { display: block; }
+
+  .tab-bar {
+    background: white;
+    border-bottom: 2px solid var(--grey-300);
+    display: flex;
+    gap: 0;
+    padding: 0 20px;
+    overflow-x: auto;
+    position: sticky;
+    top: 52px;
+    z-index: 90;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+  }
+  .tab-btn {
+    padding: 12px 20px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: #888;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    white-space: nowrap;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .tab-btn:hover { color: var(--hj-orange); }
+  .tab-btn.active { color: var(--hj-orange); border-bottom-color: var(--hj-orange); }
+
+  .tab-panel { display: none; padding: 20px; }
+  .tab-panel.active { display: block; }
+
+  /* ── SECTION TITLE ── */
+  .section-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: white;
+    background: linear-gradient(135deg, var(--kk-red), var(--hj-orange));
+    padding: 10px 18px;
+    border-radius: 8px 8px 0 0;
+    margin-bottom: 0;
+  }
+  .section-subtitle {
+    background: #FFF3EE;
+    border: 1px solid #F8D5C5;
+    border-top: none;
+    padding: 6px 18px;
+    font-size: 11px;
+    color: #666;
+    border-radius: 0 0 0 0;
+    margin-bottom: 0;
+  }
+
+  /* ── EXPORT BAR ── */
+  .export-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    background: white;
+    border: 1px solid var(--grey-300);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .export-bar label { font-size: 12px; font-weight: 600; color: #555; }
+  .export-bar input[type=date] {
+    border: 1.5px solid var(--grey-300);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    color: var(--hj-orange);
+    font-weight: 700;
+  }
+  .btn {
+    padding: 7px 16px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .btn:hover { opacity: 0.88; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn-orange { background: var(--hj-orange); color: white; }
+  .btn-red    { background: var(--kk-red);    color: white; }
+  .btn-dark   { background: var(--grey-700);  color: white; }
+  .btn-green  { background: #2E7D32;          color: white; }
+
+  /* ── TABLES ── */
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 0 0 8px 8px;
+    border: 1px solid var(--grey-300);
+    border-top: none;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 600px;
+  }
+  thead th {
+    background: #1A3C5E;
+    color: white;
+    padding: 8px 10px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    border-right: 1px solid rgba(255,255,255,0.12);
+  }
+  thead th:first-child { text-align: left; padding-left: 14px; }
+  thead th.og-hdr { background: var(--og-hdr); }
+  #packingTable thead th {
+    position: sticky;
+    top: 96px;
+    z-index: 20;
+    box-shadow: 0 2px 0 rgba(0,0,0,0.08);
+  }
+
+  tbody tr { border-bottom: 1px solid var(--grey-200); }
+  tbody tr:last-child { border-bottom: none; }
+  tbody td {
+    padding: 7px 10px;
+    text-align: center;
+    font-size: 12px;
+    border-right: 1px solid var(--grey-200);
+  }
+  tbody td:first-child { text-align: left; padding-left: 14px; font-weight: 500; }
+  tbody td.og-cell { background: var(--og-col); font-weight: 700; }
+  tbody td.multi-box { background: var(--multi-box); font-weight: 700; }
+  #packingTable tbody td {
+    padding-top: 11px;
+    padding-bottom: 11px;
+    line-height: 1.35;
+  }
+  #packingTable tbody tr.pack-row.row-even td { background: #F7FAFC; }
+  #packingTable tbody tr.pack-row.row-even td.og-cell { background: #FFF1D6; }
+  #packingTable tbody tr.pack-row.row-even td.multi-box { background: #D4EAF8; }
+  #packingTable tbody tr.pack-row:hover td { background: #EAF4FF; }
+  #packingTable tbody tr.pack-row:hover td.og-cell { background: #FFE8B8; }
+  #packingTable tbody tr.pack-row:hover td.multi-box { background: #C8E4F6; }
+
+  /* Run group rows */
+  tr.run-header td {
+    font-weight: 800;
+    font-size: 12px;
+    padding: 8px 14px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    font-size: 11px;
+  }
+  tr.run-subtotal td {
+    font-weight: 700;
+    font-size: 11px;
+    border-top: 1.5px solid rgba(0,0,0,0.12);
+  }
+  tr.run-subtotal td:first-child { padding-left: 14px; }
+  tr.grand-total td {
+    background: var(--hj-dark) !important;
+    color: white !important;
+    font-weight: 800;
+    font-size: 12px;
+  }
+  tr.spacer td { height: 6px; background: var(--grey-200); padding: 0; }
+  tr.alt-row { background: #FAFAFA; }
+
+  /* Run colour themes */
+  .run-north  { background: var(--north-bg); }
+  .run-south  { background: var(--south-bg); }
+  .run-reg    { background: var(--reg-bg); }
+  .run-otr    { background: var(--otr-bg); }
+  .run-other  { background: var(--unassigned-bg); }
+
+  .hdr-north  { background: var(--north-hdr) !important; color: white !important; }
+  .hdr-south  { background: var(--south-hdr) !important; color: white !important; }
+  .hdr-reg    { background: var(--reg-hdr) !important;   color: white !important; }
+  .hdr-otr    { background: var(--otr-hdr) !important;   color: white !important; }
+  .hdr-other  { background: var(--unassigned-hdr) !important; color: white !important; }
+
+  /* ── PRODUCTION PLANNING ── */
+  .prod-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .prod-card {
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  .prod-card-header {
+    padding: 10px 16px;
+    font-weight: 800;
+    font-size: 13px;
+    color: white;
+  }
+  .prod-card-body {
+    padding: 14px 16px;
+    background: white;
+    border: 1px solid var(--grey-300);
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+  }
+  .prod-stat { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 12px; }
+  .prod-stat-label { color: #666; }
+  .prod-stat-val { font-weight: 700; }
+  .prod-note {
+    margin-top: 8px;
+    padding: 6px 10px;
+    background: #FFF3EE;
+    border-radius: 6px;
+    font-size: 11px;
+    color: var(--hj-dark);
+    font-weight: 600;
+  }
+
+  .run-breakdown-table { border-radius: 8px; overflow: hidden; margin-top: 20px; }
+
+  /* ── SUMMARY CARDS ── */
+  .summary-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .summary-card {
+    background: white;
+    border-radius: 10px;
+    padding: 16px;
+    border: 1px solid var(--grey-300);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    text-align: center;
+  }
+  .summary-card-val { font-size: 28px; font-weight: 800; color: var(--hj-orange); line-height: 1; }
+  .summary-card-label { font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* ── PRINT ── */
+  @media print {
+    .topbar, .tab-bar, .export-bar, .upload-section { display: none !important; }
+    .tab-panel { display: block !important; page-break-after: always; }
+    body { background: white; font-size: 11px; }
+    thead { display: table-header-group !important; }
+    tbody { display: table-row-group; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    #packingTable thead th { position: static; box-shadow: none; }
+    .section-title { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    thead th { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    tr.run-header td { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    tr.grand-total td { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  }
+
+  @media (max-width: 600px) {
+    .topbar { padding: 10px 14px; }
+    .tab-panel { padding: 10px; }
+    .export-bar { padding: 8px 10px; }
+  }
+
+  .no-data {
+    text-align: center;
+    padding: 40px 20px;
+    color: #aaa;
+    font-size: 14px;
+    background: white;
+    border: 1px solid var(--grey-300);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+  }
+
+  .print-page-title {
+    display: none;
+    font-size: 18px;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+  @media print { .print-page-title { display: block; } }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="topbar-logo">Hungry Jack's <span>×</span> Krispy Kreme</div>
+    <div class="topbar-subtitle">Daily Packing Tool</div>
+  </div>
+  <div class="date-badge" id="topDateBadge">No file loaded</div>
+</div>
+
+<!-- UPLOAD SECTION -->
+<div class="upload-section" id="uploadSection">
+  <div class="upload-zone" id="uploadZone">
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+    <div class="upload-icon">📂</div>
+    <div class="upload-title">Drop your daily order file here</div>
+    <div class="upload-hint">Accepts <strong>.xlsx</strong> — format: Site Name, Glazed, Choc Iced, Straw Sprinkles, Total QTY</div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="app-container" id="appContainer">
+
+  <!-- TAB BAR -->
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="showTab('summary')">📋 Order Summary</button>
+    <button class="tab-btn" onclick="showTab('packing')">📦 Packing Sheet</button>
+    <button class="tab-btn" onclick="showTab('box-count')">▣ Box Count</button>
+    <button class="tab-btn" onclick="showTab('production')">🏭 Production Planning</button>
+    <button class="tab-btn" onclick="showTab('export')">📤 Label Export</button>
+  </div>
+
+  <!-- TAB: ORDER SUMMARY -->
+  <div class="tab-panel active" id="tab-summary">
+    <div class="print-page-title">Order Summary</div>
+    <div class="section-title">Order Summary — grouped by run</div>
+    <div class="section-subtitle">Quantities in singles &nbsp;|&nbsp; 1 doz = 12 &nbsp;|&nbsp; 1 box = 10 doz (120 singles) &nbsp;|&nbsp; Blue = multi-box store</div>
+    <div class="export-bar">
+      <button class="btn btn-green" onclick="printTab('tab-summary')">🖨 Print</button>
+      <button class="btn btn-dark" onclick="exportTableCSV('summaryTable','OrderSummary')">⬇ CSV</button>
+    </div>
+    <div class="summary-cards" id="summaryCards"></div>
+    <div class="table-wrap">
+      <table id="summaryTable">
+        <thead>
+          <tr>
+            <th style="min-width:180px">Store / Run</th>
+            <th>Total QTY</th>
+            <th class="og-hdr">Glazed Ring Original</th>
+            <th>Chocolate Iced</th>
+            <th>Strawberry Sprinkles</th>
+            <th>Total Doz</th>
+            <th>Total Boxes</th>
+            <th>Box Detail</th>
+          </tr>
+        </thead>
+        <tbody id="summaryBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB: PACKING SHEET -->
+  <div class="tab-panel" id="tab-packing">
+    <div class="print-page-title">Daily Packing Sheet</div>
+    <div class="section-title">Daily Packing Sheet — <span id="packingDateLabel"></span></div>
+    <div class="section-subtitle">OG columns = Glazed Ring Original doz / singles &nbsp;|&nbsp; Yellow = mix-match singles &nbsp;|&nbsp; Header repeats on print</div>
+    <div class="export-bar">
+      <label>Packing Date:</label>
+      <input type="date" id="packingDate" onchange="updatePackingDate()">
+      <button class="btn btn-green" onclick="printTab('tab-packing')">🖨 Print</button>
+      <button class="btn btn-dark" onclick="exportTableCSV('packingTable','PackingSheet')">⬇ CSV</button>
+    </div>
+    <div class="table-wrap">
+      <table id="packingTable">
+        <thead>
+          <tr>
+            <th>Run Name</th>
+            <th style="min-width:150px">Store Name</th>
+            <th class="og-hdr">Glazed Ring Original</th>
+            <th class="og-hdr">Glazed Doz</th>
+            <th class="og-hdr">Glazed Singles</th>
+            <th>Chocolate Iced</th>
+            <th>Strawberry Sprinkles</th>
+            <th>Total Singles</th>
+            <th>Total Doz</th>
+            <th>Total Boxes</th>
+            <th>Box Detail</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody id="packingBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB: BOX COUNT -->
+  <div class="tab-panel" id="tab-box-count">
+    <div class="print-page-title">Box Count</div>
+    <div class="section-title">Box Count</div>
+    <div class="section-subtitle">Grouped by run for label and dispatch checks &nbsp;|&nbsp; 1 box = 10 doz (120 singles)</div>
+    <div class="export-bar">
+      <button class="btn btn-green" onclick="printTab('tab-box-count')">🖨 Print</button>
+      <button class="btn btn-dark" onclick="exportTableCSV('boxCountTable','BoxCount')">⬇ CSV</button>
+    </div>
+    <div class="table-wrap">
+      <table id="boxCountTable">
+        <thead>
+          <tr>
+            <th style="min-width:220px">Store Name</th>
+            <th>Number of Boxes</th>
+          </tr>
+        </thead>
+        <tbody id="boxCountBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB: PRODUCTION PLANNING -->
+  <div class="tab-panel" id="tab-production">
+    <div class="print-page-title">Production Planning</div>
+    <div class="section-title">Production Planning — network-wide totals</div>
+    <div class="section-subtitle">How many dozens to produce per flavour &nbsp;|&nbsp; Rounded up to nearest dozen &nbsp;|&nbsp; Spare singles shown</div>
+    <div class="export-bar">
+      <button class="btn btn-green" onclick="printTab('tab-production')">🖨 Print</button>
+    </div>
+    <div class="prod-grid" id="prodCards"></div>
+    <div class="section-title" style="border-radius:8px 8px 0 0; margin-top:20px">Per-Run Breakdown</div>
+    <div class="table-wrap run-breakdown-table">
+      <table id="runBreakdownTable">
+        <thead>
+          <tr>
+            <th>Run</th><th>Stores</th><th>Total Singles</th>
+            <th class="og-hdr">Glazed Ring</th><th>Choc Iced</th><th>Straw Sprinkles</th>
+          </tr>
+        </thead>
+        <tbody id="runBreakdownBody"></tbody>
+      </table>
+    </div>
+    <div class="section-title" style="border-radius:8px 8px 0 0; margin-top:20px">Box Summary</div>
+    <div class="table-wrap">
+      <table id="boxSummaryTable">
+        <thead>
+          <tr><th>Category</th><th>Count</th></tr>
+        </thead>
+        <tbody id="boxSummaryBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB: LABEL EXPORT -->
+  <div class="tab-panel" id="tab-export">
+    <div class="section-title">Label Export — generate .btxml for printer</div>
+    <div class="section-subtitle">Labels sorted by run order &nbsp;|&nbsp; Box count calculated from qty (1 box = 120 singles)</div>
+    <div class="export-bar">
+      <label>Delivery Date:</label>
+      <input type="date" id="exportDate">
+      <label>Sender Address:</label>
+      <input type="text" id="exportAddress" value="563 Port Rd, Adelaide SA 5008"
+        style="border:1.5px solid #ddd; border-radius:6px; padding:5px 10px; font-size:12px; width:280px;">
+      <button class="btn btn-red" onclick="exportXML()">📤 Export Labels (.btxml)</button>
+    </div>
+    <div class="section-subtitle" style="border-radius:0; padding:8px 16px; margin:0">
+      <strong>Output file:</strong> <span id="exportFilename" style="color:var(--hj-orange); font-weight:700">HJLabelPrint-DDMMYYYY.btxml</span>
+      &nbsp;|&nbsp;
+      <strong>Records:</strong> <span id="exportCount">—</span>
+    </div>
+    <div class="table-wrap" style="margin-top:0; border-top:1px solid var(--grey-300);">
+      <table id="exportPreviewTable">
+        <thead>
+          <tr>
+            <th>Run</th><th>Store Code</th><th>Store Name</th>
+            <th>Total Boxes</th><th>Address</th><th>Include?</th>
+          </tr>
+        </thead>
+        <tbody id="exportPreviewBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div><!-- /app-container -->
+
+<script>
+// ════════════════════════════════════════════════════════════════════════
+// DATA & CONFIG
+// ════════════════════════════════════════════════════════════════════════
+const SINGLES_PER_BOX = 120;
+const SINGLES_PER_DOZ = 12;
+
+const RUN_GROUPS = [
+  { id:'north', name:'North Metro Run (Dedicated)', cls:'north',
+    stores:['Angle Park','Dry Creek','Elizabeth','Fulham','Gawler','Gepps Cross OTR',
+            'Golden Grove','Hendon','Ingle Farm','Mawson Lakes','Nuriootpa','Parafield',
+            'Paralowie','Playford Alive, Munno Para','Playford Alive','Ridgehaven','Salisbury',
+            'Smithfield (SA)','Woodville'] },
+  { id:'south', name:'South Metro Run (Dedicated)', cls:'south',
+    stores:['Aberfoyle Park','Blackwood','Brighton','Darlington','Edwardstown','Firle',
+            'Glen Osmond','Hackham','Hillcrest','Hindley Street','Islington, Prospect',
+            'Islington','Lightsview','Morphett Vale','Noarlunga','Rundle Street','Seaford',
+            'Sheidow Park','West Richmond','West Terrace','Westbourne Park',
+            'Everard Park (Anzac)','Anzac','Port Adelaide'] },
+  { id:'reg', name:'Regional (Dedicated)',
+    cls:'reg', stores:['Victor Harbor','Whyalla'] },
+  { id:'otr', name:'Regional (Combined OTR)', cls:'otr',
+    stores:['Aldinga','Motorsport Park','Mount Barker','Murray Bridge','Port Augusta East',
+            'Virginia','Port Pirie','Naracoorte','Kadina','Port Lincoln','Ceduna','Renmark',
+            'Mount Gambier'] },
+];
+
+// Store code lookup
+const STORE_CODES = {
+  'Woodville':3204,'Fulham':3209,'Hendon':3248,'Port Adelaide':3215,
+  'Angle Park':8208,'Gepps Cross OTR':8220,'Dry Creek':8205,'Mawson Lakes':3234,
+  'Ingle Farm':3232,'Ridgehaven':3221,'Golden Grove':3223,'Parafield':3243,
+  'Salisbury':3213,'Elizabeth':3208,'Smithfield (SA)':3224,
+  'Playford Alive, Munno Para':3241,'Playford Alive':3241,'Gawler':3239,
+  'Nuriootpa':8209,'Paralowie':3229,'Islington, Prospect':3242,'Islington':3242,
+  'Lightsview':3245,'Hillcrest':3246,'Firle':3202,'Glen Osmond':3206,
+  'Rundle Street':3207,'Hindley Street':3238,'West Terrace':3226,
+  'Everard Park (Anzac)':3200,'Anzac':3200,'Edwardstown':3211,
+  'Westbourne Park':3251,'Blackwood':3218,'Darlington':3201,'Aberfoyle Park':8221,
+  'Morphett Vale':3206,'Hackham':3217,'Seaford':3227,'Noarlunga':3240,
+  'Sheidow Park':3220,'Brighton':3244,'West Richmond':3237,
+  'Port Pirie':8207,'Whyalla':3230,'Victor Harbor':3247,'Mount Barker':8222,
+  'Murray Bridge':8213,'Motorsport Park':8216,'Naracoorte':8215,'Virginia':8224,
+  'Kadina':8217,'Port Augusta East':8214,'Port Lincoln':8218,'Ceduna':8210,
+  'Renmark':8211,'Aldinga':8212,'Mount Gambier':8215,
+};
+
+const STORE_ADDRESSES = {
+  'Woodville':'746 Port Rd, Beverley SA 5009',
+  'Fulham':'573-579 Tapleys Hill Rd, Fulham Gardens SA 5024',
+  'Hendon':'77 Tapleys Hill Rd, Hendon SA 5014',
+  'Port Adelaide':'256 Commercial Rd, Port Adelaide SA 5015',
+  'Angle Park':'121 Days Rd, Angle Park SA 5010',
+  'Gepps Cross OTR':'750 Main North Rd, Gepps Cross SA 5094',
+  'Dry Creek':'Cnr Cavan Rd & Churchill Rd, Dry Creek SA 5094',
+  'Mawson Lakes':'Main St, Mawson Lakes SA 5095',
+  'Ingle Farm':'1 Walkleys Rd, Ingle Farm SA 5098',
+  'Ridgehaven':'1027 North East Rd, Ridgehaven SA 5097',
+  'Golden Grove':'The Grove Way, Golden Grove SA 5125',
+  'Parafield':'329 Salisbury Hwy, Parafield Gardens SA 5107',
+  'Salisbury':'1700 Main North Rd, Salisbury Plain SA 5109',
+  'Elizabeth':'Elizabeth Way, Elizabeth SA 5112',
+  'Smithfield (SA)':'Main North Rd, Smithfield SA 5114',
+  'Playford Alive, Munno Para':'Curtis Rd, Munno Para SA 5115',
+  'Playford Alive':'Curtis Rd, Munno Para SA 5115',
+  'Gawler':'Main North Rd, Evanston SA 5116',
+  'Nuriootpa':'Murray St, Nuriootpa SA 5355',
+  'Paralowie':'Waterloo Corner Rd, Paralowie SA 5108',
+  'Islington, Prospect':'Regency Rd, Prospect SA 5082',
+  'Islington':'Regency Rd, Prospect SA 5082',
+  'Lightsview':'Folland Ave, Lightsview SA 5085',
+  'Hillcrest':'North East Rd, Hillcrest SA 5086',
+  'Firle':'Glynburn Rd, Firle SA 5070',
+  'Glen Osmond':'Portrush Rd, Glen Osmond SA 5064',
+  'Rundle Street':'Rundle St, Adelaide SA 5000',
+  'Hindley Street':'Hindley St, Adelaide SA 5000',
+  'West Terrace':'West Terrace, Adelaide SA 5000',
+  'Everard Park (Anzac)':'South Rd, Everard Park SA 5035',
+  'Anzac':'South Rd, Everard Park SA 5035',
+  'Edwardstown':'South Rd, Edwardstown SA 5039',
+  'Westbourne Park':'Goodwood Rd, Westbourne Park SA 5041',
+  'Blackwood':'Main Rd, Blackwood SA 5051',
+  'Darlington':'South Rd, Darlington SA 5047',
+  'Aberfoyle Park':'Hub Dr, Aberfoyle Park SA 5159',
+  'Morphett Vale':'Main South Rd, Morphett Vale SA 5162',
+  'Hackham':'Main South Rd, Hackham SA 5163',
+  'Seaford':'Commercial Rd, Seaford SA 5169',
+  'Noarlunga':'Beach Rd, Noarlunga Centre SA 5168',
+  'Sheidow Park':'Lonsdale Rd, Sheidow Park SA 5158',
+  'Brighton':'Brighton Rd, Brighton SA 5048',
+  'West Richmond':'Sir Donald Bradman Dr, West Richmond SA 5033',
+  'Port Pirie':'Florence St, Port Pirie SA 5540',
+  'Whyalla':'Nicolson Ave, Whyalla Norrie SA 5608',
+  'Victor Harbor':'Adelaide Rd, Victor Harbor SA 5211',
+  'Mount Barker':'Wellington Rd, Mount Barker SA 5251',
+  'Murray Bridge':'Adelaide Rd, Murray Bridge SA 5253',
+  'Motorsport Park':'Port Wakefield Rd, Virginia SA 5120',
+  'Naracoorte':'Smith St, Naracoorte SA 5271',
+  'Virginia':'Old Port Wakefield Rd, Virginia SA 5120',
+  'Kadina':'Port Rd, Kadina SA 5554',
+  'Port Augusta East':'Augusta Hwy, Port Augusta SA 5700',
+  'Port Lincoln':'Liverpool St, Port Lincoln SA 5606',
+  'Ceduna':'Eyre Hwy, Ceduna SA 5690',
+  'Renmark':'Renmark Ave, Renmark SA 5341',
+  'Aldinga':'Main South Rd, Aldinga SA 5173',
+  'Mount Gambier':'Commercial St W, Mount Gambier SA 5290',
+};
+
+let appData = []; // [{name, glazed, choc, straw, total, run, runName, runCls}]
+
+function getRunForStore(name) {
+  const n = name.trim().toLowerCase();
+  for (const rg of RUN_GROUPS) {
+    if (rg.stores.some(s => s.toLowerCase() === n)) return rg;
+  }
+  return { id:'other', name:'Other / Unassigned', cls:'other' };
+}
+
+function boxesNeeded(qty) {
+  if (qty <= 0) return 1;
+  return Math.ceil(qty / SINGLES_PER_BOX);
+}
+
+function boxDetail(qty) {
+  if (qty <= SINGLES_PER_BOX) return `1 × ${qty}`;
+  const full = Math.floor(qty / SINGLES_PER_BOX);
+  const rem  = qty % SINGLES_PER_BOX;
+  return rem > 0 ? `${full}×${SINGLES_PER_BOX} + 1×${rem}` : `${full}×${SINGLES_PER_BOX}`;
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// FILE UPLOAD
+// ════════════════════════════════════════════════════════════════════════
+const fileInput   = document.getElementById('fileInput');
+const uploadZone  = document.getElementById('uploadZone');
+
+uploadZone.addEventListener('dragover',  e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) processFile(fileInput.files[0]); });
+
+function localDateInputValue(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function parseDateFromFilename(filename) {
+  const fn = filename.replace(/\.[^.]+$/, '');
+  const dateMatch = fn.match(/(\d{6}|\d{8})(?!\d)/);
+  if (!dateMatch) return null;
+
+  const raw = dateMatch[1];
+  const year = raw.length === 8 ? Number(raw.slice(0, 4)) : 2000 + Number(raw.slice(0, 2));
+  const month = Number(raw.length === 8 ? raw.slice(4, 6) : raw.slice(2, 4));
+  const day = Number(raw.length === 8 ? raw.slice(6, 8) : raw.slice(4, 6));
+  const parsed = new Date(year, month - 1, day);
+
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) return null;
+
+  return {
+    inputValue: localDateInputValue(parsed),
+    displayValue: `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`
+  };
+}
+
+function processFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb   = XLSX.read(e.target.result, { type: 'array' });
+      const ws   = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      // Find header row
+      let headerRow = -1;
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i].map(c => String(c).toLowerCase());
+        if (r.some(c => c.includes('site') || c.includes('store'))) { headerRow = i; break; }
+      }
+      if (headerRow < 0) { alert('Could not find header row. Make sure your file has a "Site Name" column.'); return; }
+
+      const headers = rows[headerRow].map(c => String(c).toLowerCase());
+      const nameIdx  = headers.findIndex(h => h.includes('site') || h.includes('store'));
+      // flexible column matching
+      const glazeIdx = headers.findIndex(h => h.includes('glazed') || h.includes('original'));
+      const chocIdx  = headers.findIndex(h => h.includes('choc'));
+      const strawIdx = headers.findIndex(h => h.includes('straw') || h.includes('sprinkle'));
+      const totalIdx = headers.findIndex(h => h.includes('total'));
+
+      if (nameIdx < 0) { alert('Cannot find store name column.'); return; }
+
+      appData = [];
+      for (let i = headerRow + 1; i < rows.length; i++) {
+        const row  = rows[i];
+        const name = String(row[nameIdx] || '').trim();
+        if (!name || name.toLowerCase().includes('total network') || name.toLowerCase().includes('total qty')) continue;
+
+        const glazed = parseInt(row[glazeIdx]) || 0;
+        const choc   = parseInt(row[chocIdx])  || 0;
+        const straw  = parseInt(row[strawIdx]) || 0;
+        const total  = totalIdx >= 0 ? (parseInt(row[totalIdx]) || 0) : glazed + choc + straw;
+        if (total === 0 && glazed === 0) continue;
+
+        const run = getRunForStore(name);
+        appData.push({ name, glazed, choc, straw, total, run: run.id, runName: run.name, runCls: run.cls });
+      }
+
+      // Sort by run order
+      const runOrder = ['north','south','reg','otr','other'];
+      appData.sort((a, b) => runOrder.indexOf(a.run) - runOrder.indexOf(b.run));
+
+      // Set dates from the uploaded filename, e.g. "HJs KK 260614" -> 14/06/2026.
+      const fileDate = parseDateFromFilename(file.name);
+      const selectedDate = fileDate ? fileDate.inputValue : localDateInputValue(new Date());
+      document.getElementById('packingDate').value = selectedDate;
+      document.getElementById('exportDate').value  = selectedDate;
+      updatePackingDate();
+      updateExportFilename();
+
+      // Show the same parsed date in the loaded-file badge.
+      const fileDateStr = fileDate ? fileDate.displayValue : file.name;
+      document.getElementById('topDateBadge').textContent = `${appData.length} stores — ${fileDateStr}`;
+
+      renderAll();
+      document.getElementById('uploadSection').style.display = 'none';
+      document.getElementById('appContainer').classList.add('visible');
+    } catch(err) {
+      alert('Error reading file: ' + err.message);
+      console.error(err);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// TABS
+// ════════════════════════════════════════════════════════════════════════
+function showTab(id) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelector(`[onclick="showTab('${id}')"]`).classList.add('active');
+  document.getElementById(`tab-${id}`).classList.add('active');
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// RENDER ALL
+// ════════════════════════════════════════════════════════════════════════
+function renderAll() {
+  renderSummary();
+  renderPacking();
+  renderBoxCount();
+  renderProduction();
+  renderExportPreview();
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// ORDER SUMMARY
+// ════════════════════════════════════════════════════════════════════════
+function renderSummary() {
+  const body = document.getElementById('summaryBody');
+  body.innerHTML = '';
+
+  let currentRun = null;
+  let runTotals  = {};
+  let grandTotal = { qty:0, glazed:0, choc:0, straw:0, boxes:0 };
+
+  // Group stores
+  for (const store of appData) {
+    if (store.run !== currentRun) {
+      // Subtotal for previous run
+      if (currentRun && runTotals[currentRun]) {
+        const rt = runTotals[currentRun];
+        const cls = appData.find(s => s.run === currentRun)?.runCls || 'other';
+        appendSubtotalRow(body, rt, cls, appData.find(s => s.run === currentRun)?.runName);
+        // Spacer
+        const sp = body.insertRow(); sp.className = 'spacer';
+        sp.insertCell().colSpan = 8;
+      }
+      currentRun = store.run;
+      // Run header
+      const hr = body.insertRow();
+      hr.className = `run-header run-${store.runCls}`;
+      const hcls = `hdr-${store.runCls}`;
+      hr.innerHTML = `<td colspan="8" class="${hcls}">${store.runName}</td>`;
+      runTotals[currentRun] = { qty:0, glazed:0, choc:0, straw:0, boxes:0, cls:store.runCls, name:store.runName };
+    }
+
+    const boxes = boxesNeeded(store.total);
+    const doz   = Math.floor(store.total / SINGLES_PER_DOZ);
+    const bd    = boxDetail(store.total);
+    const tr    = body.insertRow();
+    tr.className = 'alt-row';
+    tr.innerHTML = `
+      <td>${store.name}</td>
+      <td>${store.total}</td>
+      <td class="og-cell">${store.glazed}</td>
+      <td>${store.choc}</td>
+      <td>${store.straw}</td>
+      <td>${doz}</td>
+      <td class="${boxes > 1 ? 'multi-box' : ''}">${boxes}</td>
+      <td>${bd}</td>`;
+
+    runTotals[currentRun].qty    += store.total;
+    runTotals[currentRun].glazed += store.glazed;
+    runTotals[currentRun].choc   += store.choc;
+    runTotals[currentRun].straw  += store.straw;
+    runTotals[currentRun].boxes  += boxes;
+    grandTotal.qty    += store.total;
+    grandTotal.glazed += store.glazed;
+    grandTotal.choc   += store.choc;
+    grandTotal.straw  += store.straw;
+    grandTotal.boxes  += boxes;
+  }
+  // Last run subtotal
+  if (currentRun && runTotals[currentRun]) {
+    const rt = runTotals[currentRun];
+    const cls = appData.find(s => s.run === currentRun)?.runCls || 'other';
+    appendSubtotalRow(body, rt, cls, appData.find(s => s.run === currentRun)?.runName);
+  }
+  // Grand total
+  const gtr = body.insertRow();
+  gtr.className = 'grand-total';
+  gtr.innerHTML = `
+    <td>TOTAL ALL RUNS</td>
+    <td>${grandTotal.qty}</td>
+    <td>${grandTotal.glazed}</td>
+    <td>${grandTotal.choc}</td>
+    <td>${grandTotal.straw}</td>
+    <td>${Math.floor(grandTotal.qty / SINGLES_PER_DOZ)}</td>
+    <td>${grandTotal.boxes}</td>
+    <td></td>`;
+
+  // Summary cards
+  const cards = document.getElementById('summaryCards');
+  cards.innerHTML = `
+    <div class="summary-card"><div class="summary-card-val">${appData.length}</div><div class="summary-card-label">Stores</div></div>
+    <div class="summary-card"><div class="summary-card-val">${grandTotal.qty}</div><div class="summary-card-label">Total Singles</div></div>
+    <div class="summary-card"><div class="summary-card-val">${Math.floor(grandTotal.qty/SINGLES_PER_DOZ)}</div><div class="summary-card-label">Total Dozens</div></div>
+    <div class="summary-card"><div class="summary-card-val">${grandTotal.boxes}</div><div class="summary-card-label">Total Boxes</div></div>
+    <div class="summary-card"><div class="summary-card-val" style="color:var(--og-hdr)">${grandTotal.glazed}</div><div class="summary-card-label">Glazed Original</div></div>
+    <div class="summary-card"><div class="summary-card-val" style="color:#1565C0">${grandTotal.choc}</div><div class="summary-card-label">Chocolate Iced</div></div>
+    <div class="summary-card"><div class="summary-card-val" style="color:#6A1B9A">${grandTotal.straw}</div><div class="summary-card-label">Strawberry Sprinkles</div></div>`;
+}
+
+function appendSubtotalRow(body, rt, cls, name) {
+  const str = body.insertRow();
+  str.className = `run-subtotal run-${cls}`;
+  str.innerHTML = `
+    <td><strong>${name} — Subtotal</strong></td>
+    <td><strong>${rt.qty}</strong></td>
+    <td class="og-cell"><strong>${rt.glazed}</strong></td>
+    <td><strong>${rt.choc}</strong></td>
+    <td><strong>${rt.straw}</strong></td>
+    <td><strong>${Math.floor(rt.qty/SINGLES_PER_DOZ)}</strong></td>
+    <td><strong>${rt.boxes}</strong></td>
+    <td></td>`;
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// PACKING SHEET
+// ════════════════════════════════════════════════════════════════════════
+function updatePackingDate() {
+  const d = document.getElementById('packingDate').value;
+  if (d) {
+    const dt = new Date(d + 'T00:00:00');
+    const str = dt.toLocaleDateString('en-AU', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+    document.getElementById('packingDateLabel').textContent = str;
+  }
+  updateExportFilename();
+}
+
+function renderPacking() {
+  const body = document.getElementById('packingBody');
+  body.innerHTML = '';
+
+  let currentRun = null;
+  let runSub = {};
+  let packingRowIndex = 0;
+
+  for (const store of appData) {
+    if (store.run !== currentRun) {
+      if (currentRun && runSub[currentRun]) {
+        appendPackSubtotal(body, runSub[currentRun]);
+        const sp = body.insertRow(); sp.className = 'spacer';
+        for (let i=0;i<12;i++) sp.insertCell();
+      }
+      currentRun = store.run;
+      // Run header
+      const hr = body.insertRow();
+      hr.className = `run-header run-${store.runCls}`;
+      hr.innerHTML = `<td colspan="12" class="hdr-${store.runCls}">${store.runName}</td>`;
+      runSub[currentRun] = { name:store.runName, cls:store.runCls,
+        glazed:0, glazeDoz:0, glazeRem:0, choc:0, straw:0, qty:0 };
+    }
+
+    const boxes    = boxesNeeded(store.total);
+    const doz      = Math.floor(store.total / SINGLES_PER_DOZ);
+    const glazeDoz = Math.floor(store.glazed / SINGLES_PER_DOZ);
+    const glazeRem = store.glazed % SINGLES_PER_DOZ;
+    const bd       = boxDetail(store.total);
+
+    const tr = body.insertRow();
+    tr.className = `pack-row ${packingRowIndex % 2 ? 'row-even' : 'row-odd'}`;
+    packingRowIndex++;
+    tr.innerHTML = `
+      <td>${store.runName}</td>
+      <td>${store.name}</td>
+      <td class="og-cell">${store.glazed}</td>
+      <td class="og-cell"><strong>${glazeDoz}</strong></td>
+      <td class="og-cell"><strong>${glazeRem}</strong></td>
+      <td>${store.choc}</td>
+      <td>${store.straw}</td>
+      <td>${store.total}</td>
+      <td>${doz}</td>
+      <td class="${boxes>1?'multi-box':''}">${boxes}</td>
+      <td>${bd}</td>
+      <td></td>`;
+
+    runSub[currentRun].glazed    += store.glazed;
+    runSub[currentRun].glazeDoz  += glazeDoz;
+    runSub[currentRun].glazeRem  += glazeRem;
+    runSub[currentRun].choc      += store.choc;
+    runSub[currentRun].straw     += store.straw;
+    runSub[currentRun].qty       += store.total;
+  }
+
+  if (currentRun && runSub[currentRun]) {
+    appendPackSubtotal(body, runSub[currentRun]);
+  }
+
+  // Grand total
+  let gG=0, gGDoz=0, gGRem=0, gC=0, gS=0, gQ=0;
+  for (const store of appData) {
+    gG    += store.glazed;
+    gGDoz += Math.floor(store.glazed / SINGLES_PER_DOZ);
+    gGRem += store.glazed % SINGLES_PER_DOZ;
+    gC    += store.choc;
+    gS    += store.straw;
+    gQ    += store.total;
+  }
+  const gtr = body.insertRow();
+  gtr.className = 'grand-total';
+  gtr.innerHTML = `
+    <td></td><td>TOTAL ALL RUNS</td>
+    <td>${gG}</td><td><strong>${gGDoz}</strong></td><td><strong>${gGRem}</strong></td>
+    <td>${gC}</td><td>${gS}</td>
+    <td>${gQ}</td><td>${Math.floor(gQ/SINGLES_PER_DOZ)}</td>
+    <td></td><td></td><td></td>`;
+}
+
+function appendPackSubtotal(body, rs) {
+  const str = body.insertRow();
+  str.className = `run-subtotal run-${rs.cls}`;
+  str.innerHTML = `
+    <td></td>
+    <td><strong>${rs.name} — Subtotal</strong></td>
+    <td class="og-cell"><strong>${rs.glazed}</strong></td>
+    <td class="og-cell"><strong>${rs.glazeDoz}</strong></td>
+    <td class="og-cell"><strong>${rs.glazeRem}</strong></td>
+    <td><strong>${rs.choc}</strong></td>
+    <td><strong>${rs.straw}</strong></td>
+    <td><strong>${rs.qty}</strong></td>
+    <td><strong>${Math.floor(rs.qty/SINGLES_PER_DOZ)}</strong></td>
+    <td></td><td></td><td></td>`;
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// PRODUCTION PLANNING
+// ════════════════════════════════════════════════════════════════════════
+function renderBoxCount() {
+  const body = document.getElementById('boxCountBody');
+  body.innerHTML = '';
+
+  let currentRun = null;
+  let runBoxes = 0;
+  let rowIndex = 0;
+  let totalBoxes = 0;
+
+  const appendRunSubtotal = () => {
+    const subtotalRow = body.insertRow();
+    subtotalRow.className = 'run-subtotal';
+    subtotalRow.innerHTML = `
+      <td><strong>${currentRun} Subtotal</strong></td>
+      <td><strong>${runBoxes}</strong></td>`;
+  };
+
+  appData.forEach(store => {
+    if (store.runName !== currentRun) {
+      if (currentRun !== null) {
+        appendRunSubtotal();
+        const sp = body.insertRow();
+        sp.className = 'spacer';
+        sp.insertCell().colSpan = 2;
+      }
+
+      currentRun = store.runName;
+      runBoxes = 0;
+      const headerRow = body.insertRow();
+      headerRow.className = `run-header run-${store.runCls}`;
+      headerRow.innerHTML = `<td colspan="2" class="hdr-${store.runCls}">${store.runName}</td>`;
+    }
+
+    const boxes = boxesNeeded(store.total);
+    runBoxes += boxes;
+    totalBoxes += boxes;
+
+    const tr = body.insertRow();
+    tr.className = rowIndex % 2 ? 'alt-row' : '';
+    rowIndex++;
+    tr.innerHTML = `
+      <td>${store.name}</td>
+      <td class="${boxes > 1 ? 'multi-box' : ''}"><strong>${boxes}</strong></td>`;
+  });
+
+  if (currentRun !== null) appendRunSubtotal();
+
+  const totalRow = body.insertRow();
+  totalRow.className = 'grand-total';
+  totalRow.innerHTML = `
+    <td>Total Boxes</td>
+    <td>${totalBoxes}</td>`;
+}
+
+function renderProduction() {
+  let totG=0, totC=0, totS=0, totQ=0, totB=0;
+  for (const s of appData) {
+    totG+=s.glazed; totC+=s.choc; totS+=s.straw; totQ+=s.total;
+    totB+=boxesNeeded(s.total);
+  }
+
+  const flavours = [
+    { name:'Glazed Ring Original', total:totG, col:'#B44F00', bg:'#FFF8EC' },
+    { name:'Chocolate Iced',       total:totC, col:'#1565C0', bg:'#E3F2FD' },
+    { name:'Strawberry Sprinkles', total:totS, col:'#6A1B9A', bg:'#F3E5F5' },
+  ];
+
+  const cards = document.getElementById('prodCards');
+  cards.innerHTML = '';
+  for (const f of flavours) {
+    const roundDoz = Math.ceil(f.total / SINGLES_PER_DOZ);
+    const spare    = roundDoz * SINGLES_PER_DOZ - f.total;
+    const exact    = f.total / SINGLES_PER_DOZ;
+    cards.innerHTML += `
+      <div class="prod-card">
+        <div class="prod-card-header" style="background:${f.col}">${f.name}</div>
+        <div class="prod-card-body" style="background:${f.bg}">
+          <div class="prod-stat"><span class="prod-stat-label">Total Singles</span><span class="prod-stat-val">${f.total}</span></div>
+          <div class="prod-stat"><span class="prod-stat-label">Exact Dozens</span><span class="prod-stat-val">${exact.toFixed(1)}</span></div>
+          <div class="prod-stat"><span class="prod-stat-label">Dozens to Produce</span><span class="prod-stat-val">${roundDoz}</span></div>
+          <div class="prod-stat"><span class="prod-stat-label">Spare Singles</span><span class="prod-stat-val">${spare > 0 ? spare : '—'}</span></div>
+          <div class="prod-note">Produce ${roundDoz} doz${spare > 0 ? ` — ${spare} singles spare` : ' (exact)'}</div>
+        </div>
+      </div>`;
+  }
+  // All flavours combined
+  const allTot   = totG + totC + totS;
+  const allDoz   = Math.ceil(allTot / SINGLES_PER_DOZ);
+  const allSpare = allDoz * SINGLES_PER_DOZ - allTot;
+  cards.innerHTML += `
+    <div class="prod-card">
+      <div class="prod-card-header" style="background:var(--hj-dark)">ALL FLAVOURS COMBINED</div>
+      <div class="prod-card-body">
+        <div class="prod-stat"><span class="prod-stat-label">Total Singles</span><span class="prod-stat-val">${allTot}</span></div>
+        <div class="prod-stat"><span class="prod-stat-label">Exact Dozens</span><span class="prod-stat-val">${(allTot/SINGLES_PER_DOZ).toFixed(1)}</span></div>
+        <div class="prod-stat"><span class="prod-stat-label">Dozens to Produce</span><span class="prod-stat-val">${allDoz}</span></div>
+        <div class="prod-stat"><span class="prod-stat-label">Spare Singles</span><span class="prod-stat-val">${allSpare > 0 ? allSpare : '—'}</span></div>
+        <div class="prod-note">Produce ${allDoz} doz total${allSpare > 0 ? ` — ${allSpare} singles spare` : ' (exact)'}</div>
+      </div>
+    </div>`;
+
+  // Per-run breakdown
+  const runBreakdown = {};
+  for (const rg of RUN_GROUPS) runBreakdown[rg.id] = { name:rg.name, cls:rg.cls, cnt:0, qty:0, g:0, c:0, s:0 };
+  for (const store of appData) {
+    if (runBreakdown[store.run]) {
+      runBreakdown[store.run].cnt++;
+      runBreakdown[store.run].qty += store.total;
+      runBreakdown[store.run].g   += store.glazed;
+      runBreakdown[store.run].c   += store.choc;
+      runBreakdown[store.run].s   += store.straw;
+    }
+  }
+  const rbb = document.getElementById('runBreakdownBody');
+  rbb.innerHTML = '';
+  for (const rg of RUN_GROUPS) {
+    const rb = runBreakdown[rg.id];
+    if (rb.cnt === 0) continue;
+    const tr = rbb.insertRow();
+    tr.className = `run-${rg.cls}`;
+    tr.innerHTML = `<td>${rb.name}</td><td>${rb.cnt}</td><td>${rb.qty}</td>
+      <td class="og-cell">${rb.g}</td><td>${rb.c}</td><td>${rb.s}</td>`;
+  }
+
+  // Box summary
+  let b1=0, b2=0, b3=0;
+  for (const s of appData) {
+    const bx = boxesNeeded(s.total);
+    if (bx===1) b1++; else if (bx===2) b2++; else b3++;
+  }
+  const bsb = document.getElementById('boxSummaryBody');
+  bsb.innerHTML = `
+    <tr class="run-north"><td>Stores needing 1 box (≤120 singles)</td><td>${b1}</td></tr>
+    <tr class="run-reg"><td>Stores needing 2 boxes (121–240 singles)</td><td>${b2}</td></tr>
+    <tr class="run-otr"><td>Stores needing 3+ boxes (241+ singles)</td><td>${b3}</td></tr>
+    <tr class="grand-total"><td>TOTAL BOXES REQUIRED</td><td>${totB}</td></tr>`;
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// EXPORT PREVIEW + XML
+// ════════════════════════════════════════════════════════════════════════
+function renderExportPreview() {
+  const body = document.getElementById('exportPreviewBody');
+  body.innerHTML = '';
+  let count = 0;
+  for (const store of appData) {
+    const boxes = boxesNeeded(store.total);
+    const code  = STORE_CODES[store.name] || '—';
+    const addr  = STORE_ADDRESSES[store.name] || '—';
+    const tr = body.insertRow();
+    tr.className = `run-${store.runCls}`;
+    tr.innerHTML = `
+      <td>${store.runName}</td>
+      <td>${code}</td>
+      <td>Hungry Jacks ${store.name}</td>
+      <td class="${boxes>1?'multi-box':''}">${boxes}</td>
+      <td style="font-size:11px;color:#666">${addr}</td>
+      <td><input type="checkbox" checked data-store="${store.name}" class="include-check"></td>`;
+    count += boxes;
+  }
+  document.getElementById('exportCount').textContent = count + ' label records';
+  updateExportFilename();
+}
+
+function updateExportFilename() {
+  const d = document.getElementById('exportDate')?.value;
+  if (!d) return;
+  const [y,m,dy] = d.split('-');
+  const fn = `HJLabelPrint-${dy}${m}${y}.btxml`;
+  const el = document.getElementById('exportFilename');
+  if (el) el.textContent = fn;
+}
+document.getElementById('exportDate').addEventListener('change', updateExportFilename);
+
+function exportXML() {
+  const dateVal = document.getElementById('exportDate').value;
+  if (!dateVal) { alert('Please select a delivery date.'); return; }
+  const [y,m,d] = dateVal.split('-');
+  const dISO  = `${y}-${m}-${d}`;
+  const dFile = `${d}${m}${y}`;
+  const senderAddr = document.getElementById('exportAddress').value || '563 Port Rd, Adelaide SA 5008';
+
+  // Get included stores
+  const included = new Set();
+  document.querySelectorAll('.include-check:checked').forEach(cb => included.add(cb.dataset.store));
+
+  let xml = '<Pickslip>\n';
+  let count = 0;
+  for (const store of appData) {
+    if (!included.has(store.name)) continue;
+    const code   = STORE_CODES[store.name] || store.name;
+    const addr   = STORE_ADDRESSES[store.name] || senderAddr;
+    const boxes  = boxesNeeded(store.total > 0 ? store.total : 1);
+    for (let b = 1; b <= boxes; b++) {
+      xml += `  <Transfer>\n`;
+      xml += `    <DeliveryDate>${dISO}</DeliveryDate>\n`;
+      xml += `    <TotalBoxes>${boxes}</TotalBoxes>\n`;
+      xml += `    <CartonNbr>${b}</CartonNbr>\n`;
+      xml += `    <SiteCode>${code}</SiteCode>\n`;
+      xml += `    <SiteName>Hungry Jacks ${store.name}</SiteName>\n`;
+      xml += `    <Address>${addr}</Address>\n`;
+      xml += `  </Transfer>\n`;
+      count++;
+    }
+  }
+  xml += '</Pickslip>';
+
+  const blob = new Blob([xml], { type: 'application/xml' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `HJLabelPrint-${dFile}.btxml`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  alert(`Exported ${count} label records to HJLabelPrint-${dFile}.btxml`);
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// UTILITIES
+// ════════════════════════════════════════════════════════════════════════
+
+// Print — opens a clean new window with ONLY the table, no browser chrome
+function printTab(tabId) {
+  const titles = {
+    'tab-summary':    'Order Summary',
+    'tab-packing':    'Daily Packing Sheet',
+    'tab-box-count':  'Box Count',
+    'tab-production': 'Production Planning',
+    'tab-export':     'Label Export Preview',
+  };
+
+  // Date string for header
+  const packDateEl = document.getElementById('packingDate');
+  const dateStr = packDateEl && packDateEl.value
+    ? new Date(packDateEl.value + 'T00:00:00').toLocaleDateString('en-AU', { weekday:'long', day:'numeric', month:'long', year:'numeric' })
+    : new Date().toLocaleDateString('en-AU', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+
+  // Clone the table(s) from the tab
+  const tab = document.getElementById(tabId);
+  const tables = tab.querySelectorAll('table');
+  const sectionTitles = tab.querySelectorAll('.section-title');
+  const prodCards = tab.querySelector('#prodCards');
+
+  // Build table HTML blocks
+  let bodyHTML = '';
+
+  if (tabId === 'tab-production') {
+    // Production planning: cards + tables
+    if (prodCards) {
+      bodyHTML += '<div class="cards-grid">';
+      prodCards.querySelectorAll('.prod-card').forEach(card => {
+        bodyHTML += card.outerHTML;
+      });
+      bodyHTML += '</div>';
+    }
+    tab.querySelectorAll('.section-title, .table-wrap').forEach(el => {
+      if (el.classList.contains('section-title')) {
+        bodyHTML += `<div class="sheet-section-title">${el.textContent}</div>`;
+      } else {
+        const tbl = el.querySelector('table');
+        if (tbl) bodyHTML += tbl.outerHTML;
+      }
+    });
+  } else {
+    // Summary / Packing / Export: just the tables with their titles
+    let nodeList = Array.from(tab.children);
+    nodeList.forEach(el => {
+      if (el.classList.contains('section-title')) {
+        bodyHTML += `<div class="sheet-section-title">${el.textContent}</div>`;
+      } else if (el.classList.contains('table-wrap') || el.classList.contains('run-breakdown-table')) {
+        const tbl = el.querySelector('table');
+        if (tbl) bodyHTML += tbl.outerHTML;
+      } else if (el.tagName === 'TABLE') {
+        bodyHTML += el.outerHTML;
+      }
+    });
+    // Also grab any nested table-wrap inside summary-cards container (skip summary cards — not needed in print)
+    const tw = tab.querySelector('.table-wrap');
+    if (tw && bodyHTML === '') bodyHTML += tw.querySelector('table')?.outerHTML || '';
+  }
+
+  const printCSS = `
+    @page { size: A3 landscape; margin: 12mm 10mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; font-size: 10px; color: #111; background: white; }
+
+    .print-header { display: flex; justify-content: space-between; align-items: flex-end;
+      border-bottom: 3px solid #E8521A; padding-bottom: 6px; margin-bottom: 10px; }
+    .print-header-title { font-size: 16px; font-weight: 800; color: #C8102E; }
+    .print-header-sub   { font-size: 11px; font-weight: 700; color: #E8521A; margin-top: 2px; }
+    .print-header-date  { font-size: 11px; color: #555; text-align: right; }
+
+    .sheet-section-title {
+      background: linear-gradient(135deg, #C8102E, #E8521A);
+      color: white; font-weight: 800; font-size: 11px;
+      padding: 5px 10px; margin: 14px 0 0 0; border-radius: 4px 4px 0 0;
+    }
+
+    table { border-collapse: collapse; width: 100%; margin-bottom: 0; }
+    thead th {
+      background: #1A3C5E !important; color: white !important;
+      padding: 5px 7px; text-align: center; font-size: 9px; font-weight: 700;
+      border: 1px solid #0D2B45; white-space: nowrap;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    thead th:first-child { text-align: left; }
+    thead th.og-hdr { background: #B44F00 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+    tbody td { padding: 4px 7px; font-size: 9px; border: 1px solid #ddd; text-align: center; }
+    tbody td:first-child { text-align: left; }
+    #packingTable thead { display: table-header-group !important; }
+    #packingTable thead th {
+      padding: 7px 8px;
+      font-size: 9.5px;
+      line-height: 1.2;
+    }
+    #packingTable tbody td {
+      padding: 7px 8px;
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    tr.run-header td {
+      font-weight: 800; font-size: 9px; text-transform: uppercase; letter-spacing: 0.3px;
+      padding: 7px 10px;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    tr.run-subtotal td { font-weight: 700; font-size: 9px; border-top: 1.5px solid rgba(0,0,0,0.15); }
+    tr.grand-total td {
+      background: #C94010 !important; color: white !important; font-weight: 800; font-size: 10px;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    tr.spacer td { height: 4px; background: #eee; padding: 0; border: none; }
+    tr.pack-row.row-even td {
+      background: #F4F7FA !important;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    tr.pack-row.row-even td.og-cell {
+      background: #FFF1D6 !important;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    tr.pack-row.row-even td.multi-box {
+      background: #D4EAF8 !important;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+
+    td.og-cell  { background: #FFF8EC !important; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    td.multi-box { background: #DCEEFB !important; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+    .run-north  { background: #FFF3E0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .run-south  { background: #E8F5E9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .run-reg    { background: #E3F2FD !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .run-otr    { background: #F3E5F5 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .run-other  { background: #F5F5F5 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .hdr-north  { background: #E65100 !important; color: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .hdr-south  { background: #2E7D32 !important; color: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .hdr-reg    { background: #1565C0 !important; color: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .hdr-otr    { background: #6A1B9A !important; color: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .hdr-other  { background: #424242 !important; color: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+    .cards-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+    .prod-card { border-radius: 6px; overflow: hidden; border: 1px solid #ddd; }
+    .prod-card-header { padding: 6px 10px; font-weight: 800; font-size: 10px; color: white;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .prod-card-body { padding: 8px 10px; background: white; font-size: 9px; }
+    .prod-stat { display: flex; justify-content: space-between; margin-bottom: 3px; }
+    .prod-stat-label { color: #666; }
+    .prod-stat-val { font-weight: 700; }
+    .prod-note { margin-top: 4px; padding: 4px 6px; background: #FFF3EE; border-radius: 4px;
+      font-size: 9px; color: #C94010; font-weight: 700; }
+
+    thead { display: table-header-group !important; }
+    tbody { display: table-row-group; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    table { break-inside: auto; page-break-inside: auto; }
+  `;
+
+  const printWin = window.open('', '_blank', 'width=1200,height=850');
+  printWin.document.write(`<!DOCTYPE html>
+<html><head>
+<meta charset="UTF-8">
+<title>${titles[tabId]} — HJ × KK</title>
+<style>${printCSS}</style>
+</head><body>
+<div class="print-header">
+  <div>
+    <div class="print-header-title">Hungry Jack's × Krispy Kreme</div>
+    <div class="print-header-sub">${titles[tabId]}</div>
+  </div>
+  <div class="print-header-date">
+    <div>${dateStr}</div>
+    <div style="color:#aaa;font-size:10px">Printed ${new Date().toLocaleString('en-AU')}</div>
+  </div>
+</div>
+${bodyHTML}
+</body></html>`);
+
+  printWin.document.close();
+  printWin.onload = () => {
+    setTimeout(() => {
+      printWin.focus();
+      printWin.print();
+    }, 400);
+  };
+}
+
+function exportTableCSV(tableId, filename) {
+  const table = document.getElementById(tableId);
+  let csv = '';
+  for (const row of table.rows) {
+    const cells = Array.from(row.cells).map(c => `"${c.innerText.replace(/"/g,'""')}"`);
+    csv += cells.join(',') + '\n';
+  }
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${filename}_${new Date().toISOString().split('T')[0]}.csv`;
+  a.click();
+}
+</script>
+</body>
+</html>
